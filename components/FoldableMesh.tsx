@@ -4,8 +4,8 @@ import { useFrame, useLoader, useThree } from '@react-three/fiber';
 
 interface FoldableMeshProps {
     textureUrl: string | null;
-    backTextureUrl: string | null;
     backColor: string;
+    useBackTexture: boolean;
     backAlphaTest: number;
     foldAngle: number;
     foldPosition: number;
@@ -13,13 +13,17 @@ interface FoldableMeshProps {
     foldDirection: number; // The angle of the fold line
     opacity: number;
     showWireframe: boolean;
+    highlightIntensity: number;
+    lightDirection: number;
+    shadowDarkness: number;
 }
 
 const SEGMENTS = 128;
 
-export const FoldableMesh: React.FC<FoldableMeshProps> = ({ textureUrl, backTextureUrl, backColor, backAlphaTest, foldAngle, foldPosition, foldWidth, foldDirection, opacity, showWireframe }) => {
+export const FoldableMesh: React.FC<FoldableMeshProps> = ({ textureUrl, backColor, useBackTexture, backAlphaTest, foldAngle, foldPosition, foldWidth, foldDirection, opacity, showWireframe, highlightIntensity, lightDirection, shadowDarkness }) => {
     const meshRef = useRef<THREE.Mesh>(null!);
     const backMaterialRef = useRef<THREE.MeshStandardMaterial>(null!);
+    const frontMaterialRef = useRef<THREE.MeshStandardMaterial>(null!);
     
     const texture = useLoader(THREE.TextureLoader, textureUrl || '');
     const { gl } = useThree();
@@ -29,33 +33,108 @@ export const FoldableMesh: React.FC<FoldableMeshProps> = ({ textureUrl, backText
             texture.wrapS = THREE.ClampToEdgeWrapping;
             texture.wrapT = THREE.ClampToEdgeWrapping;
             texture.colorSpace = THREE.SRGBColorSpace;
+            
+            // Enable better filtering for smoother alpha edges
+            texture.minFilter = THREE.LinearMipMapLinearFilter;
+            texture.magFilter = THREE.LinearFilter;
+            texture.anisotropy = gl.capabilities.getMaxAnisotropy();
+            texture.generateMipmaps = true;
+            
             texture.needsUpdate = true;
         }
-    }, [texture]);
+    }, [texture, gl]);
 
     useEffect(() => {
         if (!backMaterialRef.current) return;
         
-        if (backTextureUrl) {
-            const loader = new THREE.TextureLoader();
-            loader.load(backTextureUrl, (loadedTexture) => {
-                loadedTexture.wrapS = THREE.ClampToEdgeWrapping;
-                loadedTexture.wrapT = THREE.ClampToEdgeWrapping;
-                loadedTexture.colorSpace = THREE.SRGBColorSpace;
-                
-                if (backMaterialRef.current) {
-                    backMaterialRef.current.map = loadedTexture;
-                    backMaterialRef.current.color.setHex(0xffffff);
-                    backMaterialRef.current.needsUpdate = true;
-                }
-                gl.render(gl.scene, gl.camera);
-            });
-        } else {
-            backMaterialRef.current.map = null;
+        // Update back material based on mode
+        if (useBackTexture) {
+            // Use texture with color tint - texture has its own alpha
+            backMaterialRef.current.map = texture;
+            backMaterialRef.current.alphaMap = null;
             backMaterialRef.current.color.set(backColor);
-            backMaterialRef.current.needsUpdate = true;
+            // Remove any custom shader modifications
+            delete (backMaterialRef.current as any).userData.solidFillMode;
+        } else {
+            // Use solid color with texture's alpha
+            backMaterialRef.current.map = null;
+            backMaterialRef.current.alphaMap = texture;
+            backMaterialRef.current.color.set(backColor);
+            // Mark that we need to read from alpha channel, not RGB
+            (backMaterialRef.current as any).userData.solidFillMode = true;
         }
-    }, [backTextureUrl, backColor, gl]);
+        backMaterialRef.current.needsUpdate = true;
+    }, [backColor, useBackTexture, texture]);
+
+    // Update back material specular properties based on highlight intensity
+    useEffect(() => {
+        if (!backMaterialRef.current) return;
+        
+        // Highlight slider controls the specular shine
+        // Higher highlight = lower roughness (shinier) and higher metalness
+        const roughness = 1.0 - (highlightIntensity * 0.8); // 1.0 (matte) to 0.2 (shiny)
+        const metalness = 0.1 + (highlightIntensity * 0.4); // 0.1 to 0.5
+        
+        backMaterialRef.current.roughness = roughness;
+        backMaterialRef.current.metalness = metalness;
+        backMaterialRef.current.needsUpdate = true;
+    }, [highlightIntensity]);
+
+    // Create custom depth materials that respect alpha for shadows
+    const customDepthMaterial = useMemo(() => {
+        if (!texture) return undefined;
+        
+        // Clone the texture for depth material with same filtering
+        const depthTexture = texture.clone();
+        depthTexture.needsUpdate = true;
+        
+        const depthMat = new THREE.MeshDepthMaterial({
+            depthPacking: THREE.RGBADepthPacking,
+            alphaMap: depthTexture,
+            alphaTest: backAlphaTest,
+        });
+        
+        // Modify shader to read from alpha channel instead of RGB
+        depthMat.onBeforeCompile = (shader) => {
+            shader.fragmentShader = shader.fragmentShader.replace(
+                '#include <alphamap_fragment>',
+                `
+                #ifdef USE_ALPHAMAP
+                    diffuseColor.a *= texture2D( alphaMap, vAlphaMapUv ).a;
+                #endif
+                `
+            );
+        };
+        
+        return depthMat;
+    }, [texture, backAlphaTest]);
+
+    const customDistanceMaterial = useMemo(() => {
+        if (!texture) return undefined;
+        
+        // Clone the texture for distance material with same filtering
+        const distTexture = texture.clone();
+        distTexture.needsUpdate = true;
+        
+        const distMat = new THREE.MeshDistanceMaterial({
+            alphaMap: distTexture,
+            alphaTest: backAlphaTest,
+        });
+        
+        // Modify shader to read from alpha channel instead of RGB
+        distMat.onBeforeCompile = (shader) => {
+            shader.fragmentShader = shader.fragmentShader.replace(
+                '#include <alphamap_fragment>',
+                `
+                #ifdef USE_ALPHAMAP
+                    diffuseColor.a *= texture2D( alphaMap, vAlphaMapUv ).a;
+                #endif
+                `
+            );
+        };
+        
+        return distMat;
+    }, [texture, backAlphaTest]);
 
     const [geometry, originalPositions] = useMemo(() => {
         const page_width = 5;
@@ -128,33 +207,72 @@ export const FoldableMesh: React.FC<FoldableMeshProps> = ({ textureUrl, backText
         return null;
     }
     
+    // Update material to control shadow darkness/opacity
+    useEffect(() => {
+        if (frontMaterialRef.current) {
+            // Control how dark shadows appear on the front material
+            // Lower shadowDarkness = lighter shadows, higher = darker shadows
+            frontMaterialRef.current.shadowSide = THREE.FrontSide;
+        }
+        if (backMaterialRef.current) {
+            backMaterialRef.current.shadowSide = THREE.BackSide;
+        }
+    }, [shadowDarkness]);
+
     return (
         <group rotation={[-Math.PI / 2, 0, 0]}>
             <mesh
                 ref={meshRef}
                 geometry={geometry}
+                castShadow
+                receiveShadow
+                customDepthMaterial={customDepthMaterial}
+                customDistanceMaterial={customDistanceMaterial}
             >
-                <meshStandardMaterial 
+                <meshStandardMaterial
+                    ref={frontMaterialRef}
                     map={texture}
                     side={THREE.FrontSide} 
                     metalness={0.1}
                     roughness={0.8}
                     transparent={true}
                     opacity={opacity}
+                    vertexColors={false}
                 />
             </mesh>
-            <mesh geometry={geometry}>
+            <mesh 
+                geometry={geometry}
+                castShadow
+                receiveShadow
+                customDepthMaterial={customDepthMaterial}
+                customDistanceMaterial={customDistanceMaterial}
+            >
                 <meshStandardMaterial
                     ref={backMaterialRef}
+                    map={useBackTexture ? texture : null}
+                    alphaMap={useBackTexture ? undefined : texture}
                     color={backColor}
                     side={THREE.BackSide}
-                    metalness={0.2}
-                    roughness={0.5}
-                    transparent={opacity < 1.0}
+                    metalness={0.1}
+                    roughness={1.0}
+                    transparent={true}
                     opacity={opacity}
-                    alphaMap={texture}
                     alphaTest={backAlphaTest}
                     depthWrite={true}
+                    vertexColors={false}
+                    onBeforeCompile={(shader) => {
+                        // When in solid fill mode, read alpha from texture's alpha channel instead of RGB
+                        if (!useBackTexture) {
+                            shader.fragmentShader = shader.fragmentShader.replace(
+                                '#include <alphamap_fragment>',
+                                `
+                                #ifdef USE_ALPHAMAP
+                                    diffuseColor.a *= texture2D( alphaMap, vAlphaMapUv ).a;
+                                #endif
+                                `
+                            );
+                        }
+                    }}
                 />
             </mesh>
              {showWireframe && (
