@@ -1,6 +1,24 @@
 import React, { useState } from 'react';
 import { SimpleStickerPeel } from './components/SimpleStickerPeel';
 
+// Create default texture (same as main app)
+const createDefaultTexture = () => {
+    const canvas = document.createElement('canvas');
+    const size = 512;
+    canvas.width = size;
+    canvas.height = size;
+    const context = canvas.getContext('2d');
+    if (!context) return '';
+
+    context.clearRect(0, 0, size, size);
+    context.fillStyle = '#0077FF';
+    context.beginPath();
+    context.arc(size / 2, size / 2, size / 2, 0, 2 * Math.PI);
+    context.fill();
+
+    return canvas.toDataURL();
+};
+
 /**
  * Example of how to use SimpleStickerPeel in another app
  */
@@ -9,7 +27,7 @@ const SimpleDemo: React.FC = () => {
     const [backgroundColor, setBackgroundColor] = useState<string>('#1a202c');
     const [backColor, setBackColor] = useState<string>('#ffffff');
     const [useSolidFill, setUseSolidFill] = useState<boolean>(true);
-    const [textureUrl, setTextureUrl] = useState<string>('/santa.png'); // Replace with your image path
+    const [textureUrl, setTextureUrl] = useState<string>(createDefaultTexture());
 
     const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
         const file = event.target.files?.[0];
