@@ -170,26 +170,26 @@ const App: React.FC = () => {
     const [useBackFill, setUseBackFill] = useState<boolean>(false);
     const [backAlphaTest, setBackAlphaTest] = useState<number>(0.18);
     const [foldAngle, setFoldAngle] = useState<number>(-Math.PI);
-    const [foldPosition, setFoldPosition] = useState<number>(1.85);
+    const [foldPosition, setFoldPosition] = useState<number>(0.68);
     const [foldWidth, setFoldWidth] = useState<number>(0.37);
     const [foldDirection, setFoldDirection] = useState<number>(-Math.PI * 0.267);
     const [opacity, setOpacity] = useState<number>(1.0);
     const [showWireframe, setShowWireframe] = useState<boolean>(false);
     const [shadowEnabled, setShadowEnabled] = useState<boolean>(true);
-    const [highlightIntensity, setHighlightIntensity] = useState<number>(0.54);
+    const [highlightIntensity, setHighlightIntensity] = useState<number>(0.78);
     const [lightDirection, setLightDirection] = useState<number>(Math.PI * 0.294);
-    const [lightX, setLightX] = useState<number>(15);
-    const [lightY, setLightY] = useState<number>(12);
-    const [lightZ, setLightZ] = useState<number>(15);
+    const [lightX, setLightX] = useState<number>(3.5);
+    const [lightY, setLightY] = useState<number>(16);
+    const [lightZ, setLightZ] = useState<number>(11.5);
     const [shadowMapSize, setShadowMapSize] = useState<number>(2048);
-    const [shadowDarkness, setShadowDarkness] = useState<number>(0.0);
+    const [shadowDarkness, setShadowDarkness] = useState<number>(0.57);
     const [shadowBlurRadius, setShadowBlurRadius] = useState<number>(4);
     const [shadowBlurSamples, setShadowBlurSamples] = useState<number>(8);
-    const [lightType, setLightType] = useState<'directional' | 'spot' | 'point'>('directional');
+    const [lightType, setLightType] = useState<'directional' | 'spot' | 'point'>('point');
     const [smaaPreset, setSmaaPreset] = useState<number>(2); // 0=LOW, 1=MEDIUM, 2=HIGH, 3=ULTRA
     const [lightIntensity, setLightIntensity] = useState<number>(2.0);
     const [ambientIntensity, setAmbientIntensity] = useState<number>(0.4);
-    const [lightCount, setLightCount] = useState<number>(1);
+    const [lightCount, setLightCount] = useState<number>(13);
     const [lightSpread, setLightSpread] = useState<number>(0.5);
     const [shadowBias, setShadowBias] = useState<number>(-0.003);
 
