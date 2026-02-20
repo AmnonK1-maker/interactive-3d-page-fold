@@ -23,10 +23,14 @@ const createDefaultTexture = () => {
  * Example of how to use SimpleStickerPeel in another app
  */
 const SimpleDemo: React.FC = () => {
-    const [peelAngle, setPeelAngle] = useState<number>(180);
+    const [peelPosition, setPeelPosition] = useState<number>(0.68);
+    const [peelRadius, setPeelRadius] = useState<number>(0.37);
+    const [peelDirection, setPeelDirection] = useState<number>(-48);
     const [backgroundColor, setBackgroundColor] = useState<string>('#1a202c');
     const [backColor, setBackColor] = useState<string>('#ffffff');
     const [useSolidFill, setUseSolidFill] = useState<boolean>(true);
+    const [shadowDarkness, setShadowDarkness] = useState<number>(0.57);
+    const [highlight, setHighlight] = useState<number>(0.78);
     const [textureUrl, setTextureUrl] = useState<string>(createDefaultTexture());
 
     const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -49,13 +53,65 @@ const SimpleDemo: React.FC = () => {
                 flexWrap: 'wrap'
             }}>
                 <div>
-                    <label>Peel Angle: {peelAngle}°</label>
+                    <label>Peel Position: {peelPosition.toFixed(2)}</label>
                     <input
                         type="range"
                         min="0"
-                        max="360"
-                        value={peelAngle}
-                        onChange={(e) => setPeelAngle(parseInt(e.target.value))}
+                        max="2"
+                        step="0.01"
+                        value={peelPosition}
+                        onChange={(e) => setPeelPosition(parseFloat(e.target.value))}
+                        style={{ display: 'block', width: '200px' }}
+                    />
+                </div>
+
+                <div>
+                    <label>Peel Radius: {peelRadius.toFixed(2)}</label>
+                    <input
+                        type="range"
+                        min="0.1"
+                        max="1"
+                        step="0.01"
+                        value={peelRadius}
+                        onChange={(e) => setPeelRadius(parseFloat(e.target.value))}
+                        style={{ display: 'block', width: '200px' }}
+                    />
+                </div>
+
+                <div>
+                    <label>Peel Direction: {peelDirection}°</label>
+                    <input
+                        type="range"
+                        min="-180"
+                        max="180"
+                        value={peelDirection}
+                        onChange={(e) => setPeelDirection(parseInt(e.target.value))}
+                        style={{ display: 'block', width: '200px' }}
+                    />
+                </div>
+
+                <div>
+                    <label>Shadow Darkness: {shadowDarkness.toFixed(2)}</label>
+                    <input
+                        type="range"
+                        min="0"
+                        max="1"
+                        step="0.01"
+                        value={shadowDarkness}
+                        onChange={(e) => setShadowDarkness(parseFloat(e.target.value))}
+                        style={{ display: 'block', width: '200px' }}
+                    />
+                </div>
+
+                <div>
+                    <label>Highlight: {highlight.toFixed(2)}</label>
+                    <input
+                        type="range"
+                        min="0"
+                        max="1"
+                        step="0.01"
+                        value={highlight}
+                        onChange={(e) => setHighlight(parseFloat(e.target.value))}
                         style={{ display: 'block', width: '200px' }}
                     />
                 </div>
@@ -105,10 +161,14 @@ const SimpleDemo: React.FC = () => {
             <div style={{ flex: 1 }}>
                 <SimpleStickerPeel
                     textureUrl={textureUrl}
-                    peelAngle={peelAngle}
+                    peelPosition={peelPosition}
+                    peelRadius={peelRadius}
+                    peelDirection={peelDirection}
                     backgroundColor={backgroundColor}
                     backColor={backColor}
                     useSolidFill={useSolidFill}
+                    shadowDarkness={shadowDarkness}
+                    highlight={highlight}
                 />
             </div>
         </div>
